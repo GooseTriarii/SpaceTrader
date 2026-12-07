@@ -1,0 +1,20 @@
+Space Trader home-screen icon (Era Color, firmware 6.10, view.json "version": "7")
+
+1. Copy spacetrader.bmp and spacetrader_f.bmp to  applications/icons  on the reader.
+2. Back up system/config/desktop/view.json, then make two edits:
+
+   a) In the "applications" object, next to the U_KOReader block, add (comma after the previous block):
+
+        "U_SpaceTrader": {
+            "path": "/mnt/ext1/applications/spacetrader.app",
+            "title": "Space Trader",
+            "icon": { "path": "applications/icons/spacetrader.bmp" },
+            "focused_icon": { "path": "applications/icons/spacetrader_f.bmp" }
+        },
+
+   b) In the "apps" list of the same group that contains "U_InkDelve", add  "U_SpaceTrader",  next to it.
+
+3. Eject and reboot the reader.
+
+(Format copied from the working U_KOReader / U_InkDelve entries: absolute /mnt/ext1 path for the app,
+relative path for the icons, and the entry also listed in the group's "apps" array.)

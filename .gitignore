@@ -1,0 +1,11 @@
+sdk/
+*.app
+dist/
+# Local notes for Claude Code (kept out of the repo)
+CLAUDE.md
+# original source and its copyrighted pictures stay local
+orig/
+# local device config backups and reference images
+icons/view.json.backup*
+icons/ref_*.png
+*_preview.png
