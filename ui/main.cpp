@@ -23,7 +23,45 @@ static const int C_GOOD = 0x00B8E0B8, C_BAD = 0x00F0B8B8, C_OFF = 0x00DDDDDD, C_
 static const int C_RED = 0x00B02020, C_GREEN = 0x00208020, C_AMBER = 0x00D09000, C_SPACE = 0x000A1428;
 
 static ifont *fMain = nullptr, *fSmall = nullptr, *fBig = nullptr, *fTiny = nullptr;
-static int SW = 1264, SH = 1680;
+static int SW = 1264, SH = 1680;  // virtual (base) size: layout is written for 1264x1680
+
+// ---- screen scaling: all layout code works in base units; these wrappers map them to real pixels
+static double gScale = 1.0;
+static int gRW = 1264, gRH = 1680;
+static double gFontScale = 0.0;
+static inline int Sc(int v) { return (int)(v * gScale + (v >= 0 ? 0.5 : -0.5)); }
+static void vFillArea(int x, int y, int w, int h, int c) {
+    int x0 = Sc(x), y0 = Sc(y), x1 = Sc(x + w), y1 = Sc(y + h);
+    if (w > 0 && x1 <= x0) x1 = x0 + 1;
+    if (h > 0 && y1 <= y0) y1 = y0 + 1;
+    if (x1 > x0 && y1 > y0) FillArea(x0, y0, x1 - x0, y1 - y0, c);
+}
+static void vDrawTextRect(int x, int y, int w, int h, const char *s, int align) {
+    DrawTextRect(Sc(x), Sc(y), Sc(w), Sc(h), s, align);
+}
+#define FillArea vFillArea
+#define DrawTextRect vDrawTextRect
+static void computeScale() {
+    gRW = ScreenWidth();
+    gRH = ScreenHeight();
+    const double a = gRW / 1264.0, b = gRH / 1680.0;
+    gScale = a < b ? a : b;
+    if (gScale < 0.3 || gScale > 3.0) gScale = 1.0;
+    SW = (int)(gRW / gScale + 0.5);
+    SH = (int)(gRH / gScale + 0.5);
+}
+static void openFonts() {
+    if (fMain && gFontScale == gScale) return;
+    if (fMain) CloseFont(fMain);
+    if (fSmall) CloseFont(fSmall);
+    if (fBig) CloseFont(fBig);
+    if (fTiny) CloseFont(fTiny);
+    fMain = OpenFont("LiberationSans", Sc(44), 1);
+    fSmall = OpenFont("LiberationSans", Sc(36), 1);
+    fBig = OpenFont("LiberationSans", Sc(72), 1);
+    fTiny = OpenFont("LiberationSans", Sc(28), 1);
+    gFontScale = gScale;
+}
 
 // ------------------------------------------------------------------ app state
 enum Screen {
@@ -106,7 +144,7 @@ static std::vector<std::string> wrap(const std::string &s, int w, ifont *f) {
                 if (j == para.size() || para[j] == ' ') {
                     if (!word.empty()) {
                         std::string t = cur.empty() ? word : cur + " " + word;
-                        if (!cur.empty() && StringWidth(t.c_str()) > w) {
+                        if (!cur.empty() && StringWidth(t.c_str()) > Sc(w)) {
                             out.push_back(cur);
                             cur = word;
                         } else {
@@ -1335,8 +1373,8 @@ static void drawScores() {
 
 static void render() {
     btns.clear();
-    SW = ScreenWidth();
-    SH = ScreenHeight();
+    computeScale();
+    openFonts();
     ClearScreen();
     switch (scr) {
     case SC_TITLE: drawTitle(); break;
@@ -1366,7 +1404,7 @@ static void render() {
         FullUpdate();
         partials = 0;
     } else {
-        PartialUpdate(0, 0, SW, SH);
+        PartialUpdate(0, 0, gRW, gRH);
     }
     lastScr = scr;
 }
@@ -1643,10 +1681,8 @@ static int handler(int type, int par1, int par2) {
     case EVT_INIT:
         SetOrientation(0);
         SetPanelType(PANEL_DISABLED);
-        fMain = OpenFont("LiberationSans", 44, 1);
-        fSmall = OpenFont("LiberationSans", 36, 1);
-        fBig = OpenFont("LiberationSans", 72, 1);
-        fTiny = OpenFont("LiberationSans", 28, 1);
+        computeScale();
+        openFonts();
         scr = SC_TITLE;
         break;
     case EVT_ORIENTATION:
@@ -1655,11 +1691,11 @@ static int handler(int type, int par1, int par2) {
         render();
         break;
     case EVT_POINTERUP:
-        tapX = par1;
-        tapY = par2;
+        tapX = (int)(par1 / gScale);  // back to base units
+        tapY = (int)(par2 / gScale);
         for (size_t i = btns.size(); i-- > 0;) {
             const Btn &b = btns[i];
-            if (par1 >= b.x && par1 < b.x + b.w && par2 >= b.y && par2 < b.y + b.h) {
+            if (tapX >= b.x && tapX < b.x + b.w && tapY >= b.y && tapY < b.y + b.h) {
                 onButton(b.id);
                 render();
                 break;
